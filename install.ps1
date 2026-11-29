@@ -9,8 +9,9 @@
 #   powershell -NoProfile -Command "irm https://raw.githubusercontent.com/Z4K10-AI/askclean/main/install.ps1 | iex"
 #
 # What it does, step by step:
-#   1. Works out your processor (64-bit Intel/AMD or ARM), and stops if this
-#      is older than Windows 10 / Windows Server 2016, where askclean cannot run.
+#   1. Works out your processor (64-bit Intel/AMD or ARM). On Windows 7, 8
+#      and 8.1 it picks the separate build made for them (64-bit Intel/AMD),
+#      and it stops on anything older, where askclean cannot run.
 #   2. Downloads the matching askclean release and its checksums.txt from
 #      GitHub into a temporary folder.
 #   3. Checks the download's SHA-256 checksum. If it does not match, it stops
@@ -217,8 +218,11 @@
         if ($PSVersionTable.PSVersion.Major -lt 5) {
             throw "PowerShell 5.1 or newer is needed (this is $($PSVersionTable.PSVersion)). Download askclean by hand from $GitHub/releases instead."
         }
-        if (-not (Test-Windows10OrNewer)) {
-            throw "askclean needs Windows 10 or newer (or Windows Server 2016 or newer), and this computer has Windows $([Environment]::OSVersion.Version). Nothing was installed."
+        # Windows 7, 8 and 8.1 (and Server 2008 R2 to 2012 R2) get the
+        # separate build made for them (64-bit Intel/AMD only).
+        $legacy = -not (Test-Windows10OrNewer)
+        if ($legacy -and [Environment]::OSVersion.Version -lt [Version]'6.1') {
+            throw "askclean needs Windows 7 or newer (64-bit Intel/AMD on Windows 7, 8 and 8.1), and this computer has Windows $([Environment]::OSVersion.Version). Nothing was installed."
         }
 
         # GitHub only accepts TLS 1.2 or newer. Windows PowerShell 5.1 may not
@@ -230,6 +234,9 @@
         }
 
         $arch = Get-Arch
+        if ($legacy -and $arch -ne 'amd64') {
+            throw "on Windows 7, 8 and 8.1 askclean needs 64-bit Intel/AMD Windows. Nothing was installed."
+        }
 
         $wanted = $env:ASKCLEAN_VERSION
         if ($null -ne $wanted) { $wanted = $wanted.Trim() }
@@ -270,6 +277,7 @@
         if ($installDir.Length -gt 3) { $installDir = $installDir.TrimEnd('\') }
 
         $archive = "askclean_${version}_windows_${arch}.zip"
+        if ($legacy) { $archive = "askclean_${version}_windows-legacy_${arch}.zip" }
         $base = "$GitHub/releases/download/$tag"
 
         $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('askclean-install-' + [Guid]::NewGuid().ToString('N'))

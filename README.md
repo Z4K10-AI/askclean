@@ -116,13 +116,20 @@ directory. They never need administrator rights.
 | System | Oldest version that works |
 | --- | --- |
 | macOS | macOS 11 Big Sur (Apple silicon or Intel) |
-| Windows | Windows 10, or Windows Server 2016 |
-| Linux | kernel 3.2, which every current distribution has (on Windows' WSL, use WSL 2) |
+| Windows | Windows 10 and 11; Windows 7, 8 and 8.1 with the separate `windows-legacy` download (64-bit Intel/AMD) |
+| Linux | kernel 3.2: Ubuntu 12.04 and every later Ubuntu, and every current distribution (on Windows' WSL, use WSL 2) |
 | FreeBSD | FreeBSD 13 |
 
 These are the systems that the Go versions askclean is built with support:
 Go 1.24 for the Mac programs (the last Go that runs on macOS 11) and Go 1.26
-for the others.
+for the others. Official Go no longer supports Windows 7, 8 and 8.1, so their
+download (`askclean_<version>_windows-legacy_amd64.zip`) is built with
+[go-legacy-win7](https://github.com/thongtech/go-legacy-win7), the same Go
+version patched to run there; the Windows installer picks it by itself. On
+Windows 7, install [Windows Management Framework 5.1](https://www.microsoft.com/download/details.aspx?id=54616)
+first to get PowerShell 5.1, or download the zip by hand (see below).
+Tests run on Windows 10 and 11, Ubuntu 14.04 to the newest release, Debian,
+Fedora, Alpine, Arch and macOS; GitHub has no Windows 7 or 8 test machines.
 askclean cannot start on anything older, so on an older macOS, Windows or
 Linux the installers stop before downloading anything and say why.
 
@@ -252,6 +259,7 @@ your Downloads folder):
 | Linux, 64-bit ARM (e.g. Raspberry Pi with a 64-bit system) | `askclean_<version>_linux_arm64.tar.gz` |
 | Windows, Intel/AMD | `askclean_<version>_windows_amd64.zip` |
 | Windows on ARM | `askclean_<version>_windows_arm64.zip` |
+| Windows 7, 8 and 8.1 (64-bit) | `askclean_<version>_windows-legacy_amd64.zip` |
 | FreeBSD | `askclean_<version>_freebsd_amd64.tar.gz` or `_freebsd_arm64.tar.gz` |
 
 In a terminal, first go to the folder the files are in. Replace `1.2.3` and

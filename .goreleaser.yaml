@@ -64,8 +64,24 @@ builds:
     goos:
       - darwin
 
+  # Windows 7, 8 and 8.1: official Go dropped them in Go 1.21, so this
+  # separate build uses go-legacy-win7 (github.com/thongtech/go-legacy-win7),
+  # the same Go version patched to run there. LEGACY_GO is its go command,
+  # downloaded and checked by .github/legacy-go.sh.
+  - <<: *build
+    id: askclean-windows-legacy
+    gobinary: "{{ .Env.LEGACY_GO }}"
+    goos:
+      - windows
+    goarch:
+      - amd64
+
 archives:
-  - id: askclean
+  - &archive
+    id: askclean
+    ids:
+      - askclean
+      - askclean-macos
     # Names must stay in sync with install.sh and install.ps1, which build
     # the same file name to download.
     name_template: "askclean_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
@@ -93,6 +109,16 @@ archives:
           group: root
           mode: 0644
           mtime: "{{ .CommitDate }}"
+
+  # For Windows 7, 8 and 8.1 (install.ps1 picks it there).
+  - <<: *archive
+    id: askclean-windows-legacy
+    ids:
+      - askclean-windows-legacy
+    name_template: "askclean_{{ .Version }}_windows-legacy_{{ .Arch }}"
+    formats:
+      - zip
+    format_overrides: []
 
 checksum:
   # install.sh and install.ps1 refuse to install unless the download matches

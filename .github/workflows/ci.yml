@@ -275,6 +275,9 @@ jobs:
           version: v2.20.2
           install-only: true
 
+      - name: Get go-legacy-win7 (for the Windows 7, 8 and 8.1 build)
+        run: sh .github/legacy-go.sh
+
       - name: Check .goreleaser.yaml
         run: goreleaser check
 
@@ -401,6 +404,10 @@ jobs:
         image:
           - ubuntu:rolling
           - ubuntu:devel
+          - ubuntu:20.04
+          - ubuntu:18.04
+          - ubuntu:16.04
+          - ubuntu:14.04
           - debian:stable
           - fedora:latest
           - alpine:latest
@@ -425,3 +432,47 @@ jobs:
       - name: Smoke test in ${{ matrix.image }}
         run: |
           docker run --rm -v "$PWD:/w:ro" "${{ matrix.image }}" sh -c 'cat /etc/os-release | head -3; uname -r; sh /w/.github/e2e/smoke.sh /w/askclean-linux'
+
+  # The Windows 7, 8 and 8.1 program is built with go-legacy-win7 (see
+  # .goreleaser.yaml). GitHub has no Windows 7 or 8 machines, so this runs
+  # the tests and the end-to-end check with that toolchain on Windows
+  # Server 2022 (Windows 10 based).
+  windows-legacy:
+    name: Windows 7/8/8.1 build (go-legacy-win7)
+    runs-on: windows-2022
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get go-legacy-win7
+        shell: pwsh
+        run: |
+          $v = '1.26.11-1'   # keep in step with .github/legacy-go.sh
+          $sha = 'ed190da5a98fc72722c71049e3adbc6c7057130761285f96381757e132bba1e1'
+          $zip = Join-Path $env:RUNNER_TEMP 'go-legacy-win7.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/thongtech/go-legacy-win7/releases/download/v$v/go-legacy-win7-$v.windows_amd64.zip" -OutFile $zip
+          if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $sha) { throw 'go-legacy-win7 checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'go-legacy'
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $go = Get-ChildItem -Recurse -Path $dir -Filter go.exe | Where-Object { $_.Directory.Name -eq 'bin' } | Select-Object -First 1
+          if (-not $go) { throw 'go.exe not found' }
+          $go.Directory.FullName | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: go version
+        run: go version
+
+      - name: go test
+        run: go test -count=1 ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: go build -trimpath -o "${{ runner.temp }}\askclean.exe" ./cmd/askclean
+
+      - name: Smoke test (Windows PowerShell 5.1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .github\e2e\smoke.ps1 -Bin "${{ runner.temp }}\askclean.exe"

@@ -148,6 +148,17 @@ func TestInputTrimsAndEnds(t *testing.T) {
 	}
 }
 
+// Windows PowerShell and Notepad can start piped text with a byte order
+// mark; it must not spoil the first answer.
+func TestInputIgnoresByteOrderMark(t *testing.T) {
+	in := NewInput(strings.NewReader("\ufeffj 3\r\nyes\r\n"))
+	for _, want := range []string{"j 3", "yes"} {
+		if got, err := in.ReadLine(context.Background()); err != nil || got != want {
+			t.Fatalf("ReadLine = %q, %v; want %q", got, err, want)
+		}
+	}
+}
+
 func TestInputCancelledWhileWaiting(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer pw.Close()

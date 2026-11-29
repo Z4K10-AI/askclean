@@ -85,7 +85,9 @@ func (in *Input) ReadLine(ctx context.Context) (string, error) {
 			}
 			return "", r.err
 		}
-		return strings.TrimSpace(r.line), nil
+		// A byte order mark (Windows PowerShell and Notepad may start piped
+		// text with one) is not part of the answer.
+		return strings.TrimSpace(strings.TrimPrefix(r.line, "\ufeff")), nil
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
