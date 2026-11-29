@@ -1,0 +1,174 @@
+# GoReleaser configuration for askclean.
+#
+# A release is made by pushing a tag such as v1.2.3 (see
+# .github/workflows/release.yml). To try the whole pipeline locally without
+# publishing anything:
+#
+#   goreleaser release --snapshot --clean
+#
+# Documentation: https://goreleaser.com/customization/
+version: 2
+
+project_name: askclean
+
+before:
+  hooks:
+    # Make sure every dependency is present and matches go.sum before building.
+    - go mod download
+    - go mod verify
+
+builds:
+  - &build
+    id: askclean
+    main: ./cmd/askclean
+    binary: askclean
+    env:
+      # Pure Go: one self-contained binary per platform, no C toolchain needed.
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      # -s -w drop debug tables to keep the download small. The -X flags fill
+      # in the variables the main package prints for `askclean version`.
+      # main.date is the commit's date, not the time of the build, so that
+      # building the same commit again gives the same program (see below).
+      - -s -w -X main.version={{.Version}} -X main.commit={{.ShortCommit}} -X main.date={{.CommitDate}}
+    goos:
+      - linux
+      - windows
+      - freebsd
+    goarch:
+      - amd64
+      - arm64
+    # Reproducible builds: building the same commit with the same Go version
+    # (`go version askclean` shows it) gives byte-for-byte the same programs,
+    # archives and checksums.txt as the published release, so anyone can
+    # check that a release was built from the code it says. For that, nothing
+    # may depend on when, where or by whom it is built: -trimpath leaves out
+    # folder names, main.date is the commit's date, and the program and every
+    # file in the archives get the commit's time and the same owner and
+    # permissions.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+  # The Mac programs are built with Go 1.24.13, the last Go that runs on
+  # macOS 11 Big Sur (newer Go needs macOS 12 or 13), so the code must keep
+  # building with Go 1.24 (go.mod says go 1.24.0; CI tests it). The go
+  # command downloads this exact Go itself and checks it against the Go
+  # checksum database. Go 1.24 gets no more security fixes: release.yml
+  # checks this build with govulncheck under Go 1.24.13 too.
+  - <<: *build
+    id: askclean-macos
+    env:
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.24.13
+    goos:
+      - darwin
+
+archives:
+  - id: askclean
+    # Names must stay in sync with install.sh and install.ps1, which build
+    # the same file name to download.
+    name_template: "askclean_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    builds_info:
+      owner: root
+      group: root
+      mode: 0755
+      mtime: "{{ .CommitDate }}"
+    files:
+      - src: LICENSE
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+      - src: README.md
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+
+checksum:
+  # install.sh and install.ps1 refuse to install unless the download matches
+  # the line for it in this file.
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+      - "^chore:"
+      - "^Merge pull request"
+      - "^Merge branch"
+
+release:
+  github:
+    owner: Z4K10-AI
+    name: askclean
+  # Tags such as v1.2.0-rc.1 become pre-releases. The installers only pick up
+  # full releases unless ASKCLEAN_VERSION names a pre-release.
+  prerelease: auto
+  name_template: "askclean {{ .Version }}"
+  header: |
+    askclean never deletes anything without asking you first.
+
+    ## Install
+
+    macOS, Linux and FreeBSD:
+
+    ```sh
+    curl -fsSL https://raw.githubusercontent.com/Z4K10-AI/askclean/main/install.sh | sh
+    ```
+
+    Windows (PowerShell):
+
+    ```powershell
+    irm https://raw.githubusercontent.com/Z4K10-AI/askclean/main/install.ps1 | iex
+    ```
+
+    Downloading by hand? Check the file against `checksums.txt` (SHA-256)
+    before you run it. The README explains how. To check that a file was
+    built by this repository's release workflow:
+
+    ```sh
+    gh attestation verify <file> --repo Z4K10-AI/askclean
+    ```
+
+# Package managers are not published in v1. When there is a tap / bucket
+# repository and a token for it, these are the starting points:
+#
+# homebrew_casks:
+#   - name: askclean
+#     repository:
+#       owner: Z4K10-AI
+#       name: homebrew-tap
+#       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+#     homepage: https://github.com/Z4K10-AI/askclean
+#     description: Free up disk space safely. Nothing is deleted without asking you first.
+#     license: MIT
+#     binaries:
+#       - askclean
+#
+# scoops:
+#   - name: askclean
+#     repository:
+#       owner: Z4K10-AI
+#       name: scoop-bucket
+#       token: "{{ .Env.SCOOP_BUCKET_GITHUB_TOKEN }}"
+#     homepage: https://github.com/Z4K10-AI/askclean
+#     description: Free up disk space safely. Nothing is deleted without asking you first.
+#     license: MIT

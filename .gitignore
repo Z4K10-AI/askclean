@@ -1,0 +1,27 @@
+# Binaries built with `go build ./cmd/askclean` in the repository root.
+/askclean
+/askclean.exe
+
+# GoReleaser output.
+/dist/
+
+# Half-finished copies askclean leaves behind if a move is interrupted.
+*.askclean-partial
+
+# Test binaries and coverage reports.
+*.test
+coverage.out
+coverage.txt
+coverage.html
+cover.out
+cover.html
+*.coverprofile
+
+# Operating system and editor clutter.
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~

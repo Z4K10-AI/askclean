@@ -1,0 +1,18 @@
+# Keeps the pinned GitHub Actions (full commit SHAs in .github/workflows)
+# and golang.org/x/sys up to date with weekly pull requests. Each one runs
+# the full CI before anyone merges it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
