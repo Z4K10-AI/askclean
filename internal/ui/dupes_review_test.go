@@ -235,6 +235,9 @@ func TestDupesBackJumpAndList(t *testing.T) {
 // clone shares its blocks, and a file with another name keeps its content.
 func TestDupesFreedSpaceIsTheSpaceOnDisk(t *testing.T) {
 	t.Run("clone", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows reports no space on disk per file, so askclean uses the length there")
+		}
 		te, root, paths := dupesTenv(t)
 		pretend(t, &ownSpace, func(p string) (int64, bool) {
 			if p == paths[1] || p == paths[2] {

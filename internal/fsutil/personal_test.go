@@ -23,9 +23,7 @@ XDG_VIDEOS_DIR="Videos"
 	want := []string{
 		filepath.Join(home, "Schreibtisch"), filepath.Join(home, "Downloads"), filepath.Join(home, "Dokumente"),
 	}
-	if filepath.Separator == '/' {
-		want = append(want, "/data/Bilder")
-	}
+	want = append(want, filepath.FromSlash("/data/Bilder"))
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}

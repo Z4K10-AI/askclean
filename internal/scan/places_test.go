@@ -351,9 +351,9 @@ func TestUnknownAppDataTitlesNameTheApp(t *testing.T) {
 		titles[filepath.ToSlash(rel)] = it.Title
 	}
 	for rel, want := range map[string]string{
-		"Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media": "WhatsApp: Message/Media",
+		"Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media": filepath.FromSlash("WhatsApp: Message/Media"),
 		"Library/Application Support/Notion":                                        "Notion (app data)",
-		"Library/Daemon Containers/X":                                               "Library/Daemon Containers/X", // not one app's folder
+		"Library/Daemon Containers/X":                                               filepath.FromSlash("Library/Daemon Containers/X"), // not one app's folder
 	} {
 		if got, ok := titles[rel]; !ok || got != want {
 			t.Errorf("%s: title %q (listed %v), want %q; all: %q", rel, got, ok, want, titles)

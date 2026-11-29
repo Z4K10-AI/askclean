@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -205,7 +206,7 @@ func TestInTrash(t *testing.T) {
 	}{
 		{"/home/ana/.local/share/Trash", true},
 		{"/home/ana/.local/share/Trash/files/a.pdf", true},
-		{"/data/ana/Trash/files/a.pdf", true},
+		{"/data/ana/Trash/files/a.pdf", runtime.GOOS != "windows"}, // Windows has no XDG_DATA_HOME
 		{"/media/usb/.Trash-1000/files/a.pdf", true},
 		{"/media/usb/.Trash/1000/files/a.pdf", true},
 		{"/Users/ana/.Trash/a.pdf", true},

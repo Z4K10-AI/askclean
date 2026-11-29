@@ -101,7 +101,7 @@ func TestScanReportWithPath(t *testing.T) {
 	if !strings.Contains(out, "node_modules in 1 project") || strings.Contains(out, "A cache") {
 		t.Errorf("scan of a folder should list only what is inside it:\n%s", out)
 	}
-	if !strings.Contains(out, "Biggest folders in ~/code") {
+	if !strings.Contains(out, "Biggest folders in "+filepath.FromSlash("~/code")) {
 		t.Errorf("largest not on the given path:\n%s", out)
 	}
 	if err := ScanReport(context.Background(), te.env, Options{}, filepath.Join(code, "missing")); err == nil {

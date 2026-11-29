@@ -703,8 +703,8 @@ func buildItems(cands []cand, groups []group, res []measured, catalog []Rule, pr
 		}
 		if unknown == len(paths) {
 			size = -1
-		} else if unknown == 0 && size < minSizeFor(ruleMin, optMin) {
-			continue
+		} else if unknown == 0 && (files == 0 || size < minSizeFor(ruleMin, optMin)) {
+			continue // nothing in it but empty folders, or too small
 		}
 		slices.SortFunc(paths, func(a, b string) int { return strings.Compare(normKey(a), normKey(b)) })
 

@@ -54,7 +54,7 @@ func TestUndo(t *testing.T) {
 	}
 
 	out := run(Options{}, "\n")
-	if !strings.Contains(out, "Library/Caches/A") || strings.Count(out, "Library/Caches/") != 1 {
+	if !strings.Contains(out, filepath.FromSlash("Library/Caches/A")) || strings.Count(out, filepath.FromSlash("Library/Caches/")) != 1 {
 		t.Errorf("only A can be put back:\n%s", out)
 	}
 	if c := te.act.Calls(); len(c) != 0 {

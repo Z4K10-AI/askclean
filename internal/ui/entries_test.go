@@ -208,7 +208,7 @@ func TestParseKey(t *testing.T) {
 
 func TestScanRoots(t *testing.T) {
 	got := scanRoots("/h", []string{"/h/code", "/data", "/data/x", "/data", ""})
-	if strings.Join(got, ",") != "/h,/data" {
+	if strings.Join(got, ",") != filepath.FromSlash("/h")+","+filepath.FromSlash("/data") {
 		t.Errorf("scanRoots = %v", got)
 	}
 }

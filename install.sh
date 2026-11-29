@@ -162,7 +162,7 @@ check_os_version() {
 		fi
 		;;
 	linux)
-		ac_osver=$(uname -r 2>/dev/null </dev/null || true)
+		ac_osver=$(uname -r 2>/dev/null || true)
 		ac_major="${ac_osver%%.*}"
 		ac_minor=0
 		case "$ac_osver" in

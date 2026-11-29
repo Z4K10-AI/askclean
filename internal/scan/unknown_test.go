@@ -597,7 +597,12 @@ func TestGuardProtects(t *testing.T) {
 }
 
 func TestKnownSet(t *testing.T) {
-	j := func(s string) string { return filepath.FromSlash(s) }
+	j := func(s string) string {
+		if runtime.GOOS == "windows" {
+			return `C:` + filepath.FromSlash(s) // known paths are always absolute
+		}
+		return filepath.FromSlash(s)
+	}
 	k := newKnownSet([]core.Item{knownAt(j("/a/b/c"), j("/a/x/")), knownAt(j("/a/b/c"))})
 	if len(k.paths) != 2 {
 		t.Errorf("paths = %q", k.paths)

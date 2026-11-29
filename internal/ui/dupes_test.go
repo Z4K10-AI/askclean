@@ -47,7 +47,7 @@ func TestDupesKeepsChosenCopyAndTrashesTheOthers(t *testing.T) {
 		t.Fatalf("calls = %v, want %v", got, want)
 	}
 	out := te.output()
-	for _, want := range []string{"(suggested to keep)", "keep: ~/Pictures/sub/b.jpg", "Type yes to go ahead", "Total: 2 copies"} {
+	for _, want := range []string{"(suggested to keep)", "keep: " + filepath.FromSlash("~/Pictures/sub/b.jpg"), "Type yes to go ahead", "Total: 2 copies"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}

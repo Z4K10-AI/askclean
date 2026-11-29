@@ -583,7 +583,7 @@ func TestVerifyDetectsMissingExtraAndChanged(t *testing.T) {
 		"extra on destination: extra.txt",
 		"extra on destination: extradir" + sep,
 		"size differs: naïve 文件.txt (12 bytes in source, 13 on destination)",
-		`link target differs: link-rel ("a/b/c.txt" in source, "elsewhere" on destination)`,
+		fmt.Sprintf(`link target differs: link-rel (%q in source, "elsewhere" on destination)`, filepath.FromSlash("a/b/c.txt")),
 		"type differs: " + filepath.Join("bin", "run.sh") + " (file in source, folder on destination)",
 	}
 	got := slices.Clone(res.Mismatches)
@@ -819,7 +819,7 @@ func TestArchiveVerifyDetectsTampering(t *testing.T) {
 				}
 				return keep(h, data)
 			})
-		}, "permissions differ: " + filepath.Join("bin", "run.sh") + " (0755 in source, 0644 in archive)"},
+		}, fmt.Sprintf("permissions differ: %s (%04o in source, 0644 in archive)", filepath.Join("bin", "run.sh"), runShMode(t, src))},
 		{"dropped entry", func(t *testing.T, path string) {
 			rewriteTar(t, path, func(h *tar.Header, data []byte) []tarEntry {
 				if h.Name == "Project/zero.txt" {
@@ -966,6 +966,9 @@ func TestNeedsArchive(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" {
+				t.Skip("Windows files have no executable bits, so there are no permissions to keep")
+			}
 			var gotLinks, gotPerms bool
 			setVar(t, &probeFn, func(_ string, w wants) (destCaps, error) {
 				gotLinks, gotPerms = w.links, w.perms
@@ -991,6 +994,9 @@ func TestNeedsArchive(t *testing.T) {
 	})
 
 	t.Run("single executable file", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows files have no executable bits")
+		}
 		exe := filepath.Join(tempDir(t), "tool")
 		writeFile(t, exe, []byte("#!/bin/sh\n"), 0o755)
 		setVar(t, &probeFn, func(_ string, w wants) (destCaps, error) {
@@ -1385,4 +1391,15 @@ func TestDescribeAndSkipNote(t *testing.T) {
 			t.Errorf("skipNote(%v) = %q", c.mode, got)
 		}
 	}
+}
+
+// runShMode is the permission bits of bin/run.sh in a tree from buildTree:
+// 0755 on Unix, 0666 on Windows, which has no executable bits.
+func runShMode(t *testing.T, src string) fs.FileMode {
+	t.Helper()
+	fi, err := os.Lstat(filepath.Join(src, "bin", "run.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fi.Mode().Perm()
 }

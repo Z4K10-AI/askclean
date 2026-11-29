@@ -333,6 +333,7 @@ EOF
 # FreeBSD's sha256 -q FILE, built on whatever this computer has.
 {
 	echo '#!/bin/sh'
+	# shellcheck disable=SC2016 # written as-is into the fake tool
 	echo '[ "${1:-}" = -q ] || exit 98'
 	if [ -n "$real_sha256sum" ]; then
 		echo "\"$real_sha256sum\" \"\$2\" | awk '{ print \$1 }'"

@@ -4,6 +4,7 @@ package move
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,10 +14,28 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// openNoFollow opens path for reading. Windows follows links when opening;
-// openSource then checks the opened file is the one that was listed, which
-// catches a link swapped in.
-func openNoFollow(path string) (*os.File, error) { return os.Open(path) }
+// openNoFollow opens path for reading without following a link. Windows
+// follows links when opening, so the name is looked at first (a link or
+// other reparse point is refused) and the opened file must be that same
+// file, which catches a link swapped in between.
+func openNoFollow(path string) (*os.File, error) {
+	li, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if li.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+		return nil, fmt.Errorf("%s is a link; askclean does not follow links", path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	if fi, err := f.Stat(); err != nil || !os.SameFile(li, fi) {
+		f.Close()
+		return nil, fmt.Errorf("%s changed while askclean was opening it", path)
+	}
+	return f, nil
+}
 
 // isNoSpace reports whether err means the drive is full.
 func isNoSpace(err error) bool {
