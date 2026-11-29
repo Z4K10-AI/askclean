@@ -68,8 +68,8 @@ function New-Release([string]$Root, [string]$Tag, [string]$Mode) {
     [System.IO.File]::WriteAllText((Join-Path $stage 'LICENSE'), "license`n")
     [System.IO.File]::WriteAllText((Join-Path $stage 'README.md'), "readme`n")
     $lines = New-Object System.Collections.Generic.List[string]
-    foreach ($arch in @('amd64', 'arm64')) {
-        $name = "askclean_${version}_windows_${arch}.zip"
+    foreach ($kind in @('windows_amd64', 'windows_arm64', 'windows-legacy_amd64')) {
+        $name = "askclean_${version}_${kind}.zip"
         $zip = Join-Path $dir $name
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
         $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -191,7 +191,7 @@ function New-Case([string]$Name) {
 # Invoke-Installer runs install.ps1 in a new PowerShell process. Normally it
 # is piped into Invoke-Expression, as `irm ... | iex` does; with -AsFile it
 # runs as a script file, as `powershell -File install.ps1` does.
-function Invoke-Installer($c, [switch]$AsFile) {
+function Invoke-Installer($c, [switch]$AsFile, [string]$Script = $installer) {
     $lines = New-Object System.Collections.Generic.List[string]
     foreach ($key in $c.Env.Keys) {
         $value = $c.Env[$key]
@@ -203,10 +203,10 @@ function Invoke-Installer($c, [switch]$AsFile) {
     }
     $lines.Add(". $(Quote $fakes)")
     if ($AsFile) {
-        $lines.Add("& $(Quote $installer)")
+        $lines.Add("& $(Quote $Script)")
         $lines.Add('exit $LASTEXITCODE')
     } else {
-        $lines.Add("Get-Content -Raw -LiteralPath $(Quote $installer) | Invoke-Expression")
+        $lines.Add("Get-Content -Raw -LiteralPath $(Quote $Script) | Invoke-Expression")
     }
     $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes(($lines -join "`n")))
     $stdout = Join-Path $c.Dir 'stdout.txt'
@@ -300,6 +300,26 @@ try {
     Assert-Requested $c 'Invoke-RestMethod https://api.github.com/repos/Z4K10-AI/askclean/releases/latest'
     Assert-File $c (Join-Path $defaultDir 'askclean.exe')
     Assert-Clean $c $defaultDir
+    Complete-Case $c
+
+    # Windows 7, 8 and 8.1 get the windows-legacy download. A copy of the
+    # installer whose Windows 10 check says no stands in for such a computer.
+    $c = New-Case 'Windows 7, 8 and 8.1 get the windows-legacy download'
+    $old = Join-Path $c.Dir 'install-on-windows-8.ps1'
+    $text = [System.IO.File]::ReadAllText($installer)
+    $hook = 'function Test-Windows10OrNewer {'
+    if (-not $text.Contains($hook)) { throw "install.ps1 no longer has: $hook" }
+    [System.IO.File]::WriteAllText($old, $text.Replace($hook, "$hook return `$false }`nfunction Test-Windows10OrNewer-Real {"))
+    Invoke-Installer $c -Script $old
+    $machineArch = [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE', 'Machine')
+    if ($machineArch -eq 'AMD64') {
+        Assert-Ok $c
+        Assert-Requested $c 'releases/download/v9.9.9/askclean_9.9.9_windows-legacy_amd64.zip'
+        Assert-File $c (Join-Path $c.Local 'Programs\askclean\askclean.exe')
+    } else {
+        Assert-Failed $c 'needs 64-bit Intel/AMD Windows'
+        Assert-NoRequests $c
+    }
     Complete-Case $c
 
     $c = New-Case "GitHub API refuses: falls back to the releases/latest redirect ($edition response shape)"

@@ -21,12 +21,18 @@ jobs:
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
     steps:
+      - name: Check out (for the end-to-end test)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install
         run: curl -fsSL https://raw.githubusercontent.com/Z4K10-AI/askclean/main/install.sh | sh
       - name: Run
         run: |
           "$HOME/.local/bin/askclean" version
           "$HOME/.local/bin/askclean" status
+      - name: End-to-end test of the installed program
+        run: sh .github/e2e/smoke.sh "$HOME/.local/bin/askclean"
 
   install-ps1:
     name: irm | iex (${{ matrix.os }}, ${{ matrix.shell }})
@@ -40,12 +46,18 @@ jobs:
       run:
         shell: ${{ matrix.shell }}
     steps:
+      - name: Check out (for the end-to-end test)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install
         run: irm https://raw.githubusercontent.com/Z4K10-AI/askclean/main/install.ps1 | iex
       - name: Run
         run: |
           & "$env:LOCALAPPDATA\Programs\askclean\askclean.exe" version
           & "$env:LOCALAPPDATA\Programs\askclean\askclean.exe" status
+      - name: End-to-end test of the installed program
+        run: '& .github\e2e\smoke.ps1 -Bin "$env:LOCALAPPDATA\Programs\askclean\askclean.exe"'
 
   homebrew:
     name: brew install (${{ matrix.os }})
@@ -55,12 +67,17 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-24.04]
     steps:
-      - name: Install
+      - name: Check out (for the end-to-end test)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install, run and test end to end
         run: |
           if ! command -v brew >/dev/null; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
           brew install Z4K10-AI/tap/askclean
           askclean version
           brew test askclean
+          sh .github/e2e/smoke.sh "$(command -v askclean)"
 
   scoop:
     name: scoop install (${{ matrix.os }})
@@ -70,7 +87,11 @@ jobs:
       matrix:
         os: [windows-2025, windows-11-arm]
     steps:
-      - name: Install Scoop and askclean
+      - name: Check out (for the end-to-end test)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Scoop and askclean, run and test end to end
         shell: pwsh
         run: |
           Invoke-RestMethod -Uri https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
@@ -79,3 +100,40 @@ jobs:
           scoop bucket add askclean https://github.com/Z4K10-AI/scoop-bucket
           scoop install askclean
           askclean version
+          $exe = Join-Path (scoop prefix askclean) 'askclean.exe'
+          & .github\e2e\smoke.ps1 -Bin $exe
+
+  # The published Windows 7, 8 and 8.1 download, checked against
+  # checksums.txt and tested end to end (GitHub has no Windows 7 or 8
+  # machines, so it runs on the Windows 10 and 11 based ones).
+  windows-legacy:
+    name: windows-legacy download (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    steps:
+      - name: Check out (for the end-to-end test)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download, check, run and test end to end
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $tag = (Invoke-RestMethod -Uri https://api.github.com/repos/Z4K10-AI/askclean/releases/latest -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }).tag_name
+          $name = "askclean_$($tag.Substring(1))_windows-legacy_amd64.zip"
+          $base = "https://github.com/Z4K10-AI/askclean/releases/download/$tag"
+          $dir = Join-Path $env:RUNNER_TEMP 'legacy'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile "$dir\$name"
+          Invoke-WebRequest -UseBasicParsing -Uri "$base/checksums.txt" -OutFile "$dir\checksums.txt"
+          $want = ((Get-Content "$dir\checksums.txt" | Where-Object { $_ -like "* $name" }) -split '\s+')[0]
+          $got = (Get-FileHash -Algorithm SHA256 "$dir\$name").Hash.ToLowerInvariant()
+          if (-not $want -or $want -ne $got) { throw "checksum mismatch for $name" }
+          Expand-Archive -Path "$dir\$name" -DestinationPath "$dir\x"
+          & "$dir\x\askclean.exe" version
+          & .github\e2e\smoke.ps1 -Bin "$dir\x\askclean.exe"
+        env:
+          GH_TOKEN: ${{ github.token }}
