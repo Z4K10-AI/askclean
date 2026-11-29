@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/Z4K10-AI/askclean/actions/workflows/ci.yml/badge.svg)](https://github.com/Z4K10-AI/askclean/actions/workflows/ci.yml)
 
-askclean is a free, open-source program for your terminal that helps you
-free up disk space on macOS, Windows and Linux (FreeBSD too). It finds what
+askclean is a free, open-source program you run in your terminal to clean
+up your disk on macOS, Windows and Linux (FreeBSD too). It finds what
 is taking up space, such as caches, old installers, build folders, emulators
 and forgotten downloads. It explains each one in plain words: what it is,
 what happens if you delete it, and whether it comes back by itself. Then it
