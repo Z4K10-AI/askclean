@@ -13,11 +13,14 @@ unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME
 mkdir -p "$HOME"
 
 case "$(uname -s)" in
-Darwin) cache="$HOME/Library/Caches/askclean-smoke" ;;
-*) cache="$HOME/.cache/askclean-smoke" ;;
+Darwin) caches="$HOME/Library/Caches" ;;
+*) caches="$HOME/.cache" ;;
 esac
-mkdir -p "$cache"
+cache="$caches/askclean-smoke"
+other="$caches/askclean-other" # always another item, never chosen
+mkdir -p "$cache" "$other"
 dd if=/dev/zero of="$cache/blob" bs=1048576 count=3 2>/dev/null
+dd if=/dev/zero of="$other/blob" bs=1048576 count=2 2>/dev/null
 keep="$HOME/Documents/keep.txt"
 mkdir -p "$HOME/Documents"
 echo "must stay" >"$keep"
@@ -50,25 +53,35 @@ run '' status
 run '' scan --min-size 1MB
 has "askclean-smoke"
 
-echo "== dry run changes nothing"
-run 'd
-yes
+# A real computer has other things in the list (system logs, Docker ...),
+# so find the fake cache's number and jump to it.
+echo "== find the fake cache in the list"
+run 'q
 ' --dry-run --min-size 1MB
+num=$(grep 'askclean-smoke' "$work/out" | head -1 | sed -E 's/^[> ]*([0-9]+[a-z]?) .*/\1/')
+case "$num" in [0-9]*) echo "fake cache is #$num" ;; *) fail "fake cache not in the list" ;; esac
+pick="j $num
+d
+q
+"
+
+echo "== dry run changes nothing"
+run "${pick}yes
+" --dry-run --min-size 1MB
 has "DRY RUN"
 [ -f "$cache/blob" ] || fail "a dry run removed the cache"
 
 echo "== anything but yes cancels"
-run 'd
-y
-' --min-size 1MB
+run "${pick}y
+" --min-size 1MB
 [ -f "$cache/blob" ] || fail "'y' was taken as yes"
 
 echo "== yes moves it to the Trash"
-run 'd
-yes
-' --min-size 1MB
+run "${pick}yes
+" --min-size 1MB
 [ ! -e "$cache" ] || fail "the cache is still there after yes"
 [ -f "$keep" ] || fail "a file that was not chosen is gone"
+[ -f "$other/blob" ] || fail "a cache that was not chosen is gone"
 [ -f "$outside/canary" ] || fail "a file outside the home folder is gone"
 [ -L "$HOME/link-to-outside" ] || fail "the link was touched"
 case "$(uname -s)" in
