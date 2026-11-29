@@ -70,7 +70,7 @@ builds:
   # downloaded and checked by .github/legacy-go.sh.
   - <<: *build
     id: askclean-windows-legacy
-    gobinary: "{{ .Env.LEGACY_GO }}"
+    tool: "{{ .Env.LEGACY_GO }}"
     goos:
       - windows
     goarch:
