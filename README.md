@@ -234,6 +234,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\askclean-install.ps1
 (`-ExecutionPolicy Bypass` lets this one script run in this one window;
 Windows does not run downloaded scripts otherwise.)
 
+### With Homebrew (macOS and Linux) or Scoop (Windows)
+
+If you already use [Homebrew](https://brew.sh):
+
+```sh
+brew install Z4K10-AI/tap/askclean
+```
+
+If you already use [Scoop](https://scoop.sh) on Windows 10 or 11:
+
+```powershell
+scoop bucket add askclean https://github.com/Z4K10-AI/scoop-bucket
+scoop install askclean
+```
+
+Both update with `brew upgrade` / `scoop update askclean`; a new askclean
+release reaches them within a few hours.
+
 ### With Go
 
 If you have [Go](https://go.dev/dl/) 1.24 or newer (preferably the newest
@@ -365,7 +383,8 @@ Running the installer again also adds its folder to your PATH.
 
 ### Uninstall
 
-Delete the program file:
+If you installed it with Homebrew or Scoop, run `brew uninstall askclean`
+or `scoop uninstall askclean`. Otherwise delete the program file:
 
 ```sh
 rm ~/.local/bin/askclean          # or wherever `command -v askclean` points
