@@ -637,7 +637,7 @@ explanation of each item. Here is an overview.
 
 - Xcode build cache (DerivedData), archives and device support files; iOS
   Simulator devices, caches and runtimes.
-- Installers (`.dmg`, `.pkg`) in Downloads, app updater leftovers, app logs.
+- Installers (`.dmg`, `.pkg`) in Downloads, each with the month you downloaded it and whether its app is installed (installed: delete; not installed yet: keep; not installed and over a year old: review), app updater leftovers, app logs.
 - iPhone and iPad backups and software updates; Mail and Messages
   attachment copies.
 - Docker Desktop's disk image, Podman machines (advice), Time Machine local

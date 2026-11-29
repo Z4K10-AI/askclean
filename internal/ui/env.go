@@ -145,7 +145,7 @@ func NewSystemEnv(stdin io.Reader, stdout io.Writer, noColor bool) *Env {
 		ProtectFile: protect.Path(),
 		Actions:     systemActions{},
 		Scan: Scanners{
-			Detect:  rules.Detect,
+			Detect:  detect,
 			Unknown: scan.Unknown,
 			Largest: scan.Largest,
 			Dupes:   dupes.Find,
@@ -232,4 +232,13 @@ func (e *Env) expandArg(p string) (string, error) {
 		p = e.Home + p[1:]
 	}
 	return filepath.Abs(p)
+}
+
+// detect is rules.Detect with more useful notes for installers in
+// Downloads (when each was downloaded, and on macOS whether its app is
+// installed).
+func detect(ctx context.Context, opt rules.Options) ([]core.Item, error) {
+	items, err := rules.Detect(ctx, opt)
+	scan.DescribeInstallers(items, opt.Home)
+	return items, err
 }
