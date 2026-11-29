@@ -19,7 +19,9 @@ esac
 cache="$caches/askclean-smoke"
 other="$caches/askclean-other" # always another item, never chosen
 mkdir -p "$cache" "$other"
-dd if=/dev/zero of="$cache/blob" bs=1048576 count=3 2>/dev/null
+# Bigger than anything else a test machine has, so it is always #1 even
+# when other items come and go (fallocate is instant; dd where it is not).
+fallocate -l 3G "$cache/blob" 2>/dev/null || dd if=/dev/zero of="$cache/blob" bs=1048576 count=3072 2>/dev/null
 dd if=/dev/zero of="$other/blob" bs=1048576 count=2 2>/dev/null
 keep="$HOME/Documents/keep.txt"
 mkdir -p "$HOME/Documents"
@@ -53,15 +55,12 @@ run '' status
 run '' scan --min-size 1MB
 has "askclean-smoke"
 
-# A real computer has other things in the list (system logs, Docker ...),
-# so find the fake cache's number and jump to it.
-echo "== find the fake cache in the list"
+echo "== the fake cache is first in the list"
 run 'q
 ' --dry-run --min-size 1MB
 num=$(grep 'askclean-smoke' "$work/out" | head -1 | sed -E 's/^[> ]*([0-9]+[a-z]?) .*/\1/')
-case "$num" in [0-9]*) echo "fake cache is #$num" ;; *) fail "fake cache not in the list" ;; esac
-pick="j $num
-d
+case "$num" in 1 | 1a) echo "fake cache is #$num" ;; *) fail "fake cache is not first in the list (#$num)" ;; esac
+pick="d
 q
 "
 

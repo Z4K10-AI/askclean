@@ -19,7 +19,9 @@ New-Item -ItemType Directory -Force -Path $env:LOCALAPPDATA, $env:APPDATA | Out-
 $cache = Join-Path $env:LOCALAPPDATA 'npm-cache'
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 $blob = Join-Path $cache 'blob'
-[IO.File]::WriteAllBytes($blob, (New-Object byte[] (3MB)))
+# Bigger than anything else a test machine has, so it is always #1 even
+# when other items come and go (SetLength makes it at once).
+$fs = [IO.File]::Create($blob); $fs.SetLength(3GB); $fs.Close()
 # Always another item in the list, never chosen.
 $other = Join-Path $env:LOCALAPPDATA 'pip\Cache'
 New-Item -ItemType Directory -Force -Path $other | Out-Null
@@ -47,15 +49,13 @@ try {
 	Run '' @('status')
 	Run '' @('scan', '--min-size', '1MB'); Has 'npm'
 
-	# A real computer has other things in the list, so find the fake
-	# cache's number and jump to it.
-	Write-Output '== find the fake cache in the list'
+	Write-Output '== the fake cache is first in the list'
 	Run "q`n" @('--dry-run', '--min-size', '1MB')
 	$line = ($script:out -split "`n" | Where-Object { $_ -match 'npm download cache' } | Select-Object -First 1)
 	if (-not $line -or $line -notmatch '^[> ]*([0-9]+[a-z]?)\s') { Fail 'fake cache not in the list' }
 	$num = $Matches[1]
-	Write-Output "fake cache is #$num"
-	$pick = "j $num`nd`nq`n"
+	if ($num -ne '1') { Fail "fake cache is not first in the list (#$num)" }
+	$pick = "d`nq`n"
 
 	Write-Output '== dry run changes nothing'
 	Run ($pick + "yes`n") @('--dry-run', '--min-size', '1MB'); Has 'DRY RUN'

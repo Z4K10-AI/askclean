@@ -1,0 +1,81 @@
+# Installs the newest release exactly the way the README tells people to
+# (the one-line installers, Homebrew and Scoop) on real machines and runs it.
+# Runs after a release (start it by hand: a release made by GitHub Actions
+# cannot start other workflows) and every week, so a broken install shows up.
+name: Install check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  install-sh:
+    name: curl | sh (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
+    steps:
+      - name: Install
+        run: curl -fsSL https://raw.githubusercontent.com/Z4K10-AI/askclean/main/install.sh | sh
+      - name: Run
+        run: |
+          "$HOME/.local/bin/askclean" version
+          "$HOME/.local/bin/askclean" status
+
+  install-ps1:
+    name: irm | iex (${{ matrix.os }}, ${{ matrix.shell }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - name: Install
+        run: irm https://raw.githubusercontent.com/Z4K10-AI/askclean/main/install.ps1 | iex
+      - name: Run
+        run: |
+          & "$env:LOCALAPPDATA\Programs\askclean\askclean.exe" version
+          & "$env:LOCALAPPDATA\Programs\askclean\askclean.exe" status
+
+  homebrew:
+    name: brew install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04]
+    steps:
+      - name: Install
+        run: |
+          if ! command -v brew >/dev/null; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
+          brew install Z4K10-AI/tap/askclean
+          askclean version
+          brew test askclean
+
+  scoop:
+    name: scoop install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    steps:
+      - name: Install Scoop and askclean
+        shell: pwsh
+        run: |
+          Invoke-RestMethod -Uri https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
+          & "$env:RUNNER_TEMP\install-scoop.ps1" -RunAsAdmin
+          $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+          scoop bucket add askclean https://github.com/Z4K10-AI/scoop-bucket
+          scoop install askclean
+          askclean version
