@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/Z4K10-AI/askclean/internal/core"
@@ -630,11 +631,20 @@ func treeFingerprint(ctx context.Context, root string) (string, error) {
 		if err != nil {
 			return err
 		}
-		var size int64
+		// A folder's own time changes whenever anything in it changes, and
+		// Windows shows it late in listings, so only the contents count.
+		var size, mtime int64
 		if !info.IsDir() {
-			size = info.Size()
+			if runtime.GOOS == "windows" {
+				// A Windows folder listing can show a file's size and time
+				// late too; ask the file itself.
+				if fi, err := os.Lstat(p); err == nil {
+					info = fi
+				}
+			}
+			size, mtime = info.Size(), info.ModTime().UnixNano()
 		}
-		fmt.Fprintf(h, "%q %o %d %d\n", filepath.ToSlash(rel), uint32(info.Mode()), size, info.ModTime().UnixNano())
+		fmt.Fprintf(h, "%q %o %d %d\n", filepath.ToSlash(rel), uint32(info.Mode()), size, mtime)
 		return nil
 	})
 	if err != nil {

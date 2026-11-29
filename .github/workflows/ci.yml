@@ -43,10 +43,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Windows Server 2022 is built on Windows 10 and Server 2025 on
+        # Windows 11; the -arm runners are 64-bit ARM machines.
         os:
-          - ubuntu-latest
+          - ubuntu-22.04
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
           - macos-latest
-          - windows-latest
+          - windows-2022
+          - windows-2025
+          - windows-11-arm
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -334,3 +340,88 @@ jobs:
             echo "::error::Build failed for:$failed"
             exit 1
           fi
+
+  # Runs the real program end to end: it really moves a fake cache to the
+  # Trash / Recycle Bin, checks nothing else changed, and puts it back with
+  # askclean undo (.github/e2e).
+  e2e:
+    name: End to end (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-22.04
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - macos-latest
+          - windows-2022
+          - windows-2025
+          - windows-11-arm
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: go build -trimpath -o "${{ runner.temp }}/askclean${{ runner.os == 'Windows' && '.exe' || '' }}" ./cmd/askclean
+
+      - name: Smoke test (Unix)
+        if: runner.os != 'Windows'
+        run: sh .github/e2e/smoke.sh "${{ runner.temp }}/askclean"
+
+      - name: Smoke test (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .github\e2e\smoke.ps1 -Bin "${{ runner.temp }}\askclean.exe"
+
+      - name: Smoke test (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File .github\e2e\smoke.ps1 -Bin "${{ runner.temp }}\askclean.exe"
+
+  # The same Linux program on other distributions, newest releases included
+  # (ubuntu:rolling is the newest Ubuntu release, ubuntu:devel the one in
+  # development). Containers share the runner's kernel.
+  e2e-distros:
+    name: End to end (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:rolling
+          - ubuntu:devel
+          - debian:stable
+          - fedora:latest
+          - alpine:latest
+          - archlinux:latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: go build -trimpath -o askclean-linux ./cmd/askclean
+
+      - name: Smoke test in ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/w:ro" "${{ matrix.image }}" sh -c 'cat /etc/os-release | head -3; uname -r; sh /w/.github/e2e/smoke.sh /w/askclean-linux'

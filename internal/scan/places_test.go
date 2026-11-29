@@ -165,19 +165,21 @@ func TestUnknownCloudFolders(t *testing.T) {
 func TestUnknownAppData(t *testing.T) {
 	home := t.TempDir()
 	setHome(t, home)
+	// A long key on its own line keeps the gofmt alignment the same in every Go version.
+	whatsApp := "Library/Group Containers/group.net.whatsapp.shared/Message/Media/123@s.whatsapp.net/a.jpg"
 	tree(t, home, map[string]int{
-		"Library/Application Support/1Password/data/a.bin":                                          3 * mib,
-		"Library/Group Containers/group.net.whatsapp.shared/Message/Media/123@s.whatsapp.net/a.jpg": 3 * mib,
-		"Library/Messages/chat.db":                                                                  3 * mib,
-		"Library/Group Containers/group.com.apple.notes/NoteStore.sqlite":                           3 * mib,
-		"Library/Application Support/AddressBook/Sources/X/AddressBook-v22.abcddb":                  3 * mib,
-		"AppData/Local/Microsoft/Outlook/ana@example.com.ost":                                       3 * mib,
-		".local/share/claude/versions/2.1.0":                                                        3 * mib,
-		".local/share/claude/versions/2.0.0":                                                        3 * mib,
-		".thunderbird/x.default/Mail/Inbox":                                                         3 * mib,
-		".ollama/models/blobs/sha256-1":                                                             3 * mib,
-		"AppData/Local/Packages/5319275A.WhatsAppDesktop_cv1g1gvanyjgm/LocalState/a.jpg":            3 * mib,
-		"Documents/Shoot/a.jpg":                                                                     3 * mib,
+		"Library/Application Support/1Password/data/a.bin": 3 * mib,
+		whatsApp:                   3 * mib,
+		"Library/Messages/chat.db": 3 * mib,
+		"Library/Group Containers/group.com.apple.notes/NoteStore.sqlite":                3 * mib,
+		"Library/Application Support/AddressBook/Sources/X/AddressBook-v22.abcddb":       3 * mib,
+		"AppData/Local/Microsoft/Outlook/ana@example.com.ost":                            3 * mib,
+		".local/share/claude/versions/2.1.0":                                             3 * mib,
+		".local/share/claude/versions/2.0.0":                                             3 * mib,
+		".thunderbird/x.default/Mail/Inbox":                                              3 * mib,
+		".ollama/models/blobs/sha256-1":                                                  3 * mib,
+		"AppData/Local/Packages/5319275A.WhatsAppDesktop_cv1g1gvanyjgm/LocalState/a.jpg": 3 * mib,
+		"Documents/Shoot/a.jpg":                                                          3 * mib,
 	})
 	items := unknown(t, nil, nil, 2*mib)
 	m := byRel(t, home, items)

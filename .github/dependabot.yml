@@ -16,3 +16,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # x/sys v0.42.0 and later need Go 1.25, and the macOS builds use Go
+      # 1.24 so they still run on macOS 11 Big Sur. Raise this together
+      # with the Go version in go.mod and .goreleaser.yaml.
+      - dependency-name: golang.org/x/sys
+        versions: [">= 0.42.0"]
